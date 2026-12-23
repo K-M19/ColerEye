@@ -22,6 +22,7 @@ namespace ColerEye
         IntPtr _hook;
         string _switchedScreen;
         bool _startHidden;
+        bool _editing;          // the settings dialog previews: focus events must not override it
 
         public MainForm(ColorManager color, bool minimized)
         {
@@ -66,7 +67,7 @@ namespace ColerEye
             _hook = Win32.SetWinEventHook(3, 3, IntPtr.Zero, _onForeground, 0, 0, 0);
             if (_hook == IntPtr.Zero) { _status.Text = "Status: window hook failed"; _status.ForeColor = Color.Red; }
             SystemEvents.DisplaySettingsChanged += OnDisplaysChanged;
-            _color.Apply(Screen.PrimaryScreen, 100);
+            _color.Reset();
         }
 
         // .NET no longer uses the shell by default, which URLs and folders need.
@@ -79,12 +80,16 @@ namespace ColerEye
             return b;
         }
 
-        void OnDisplaysChanged(object sender, EventArgs e) { _color.Refresh(); }
+        void OnDisplaysChanged(object sender, EventArgs e)
+        {
+            _color.Refresh();                              // a mode switch also resets the gamma ramp
+            OnForeground(Win32.GetForegroundWindow());
+        }
 
         void OnForeground(IntPtr hwnd)
         {
             // Events arrive asynchronously: ignore windows that already lost focus.
-            if (hwnd == IntPtr.Zero || Win32.GetForegroundWindow() != hwnd) return;
+            if (_editing || hwnd == IntPtr.Zero || Win32.GetForegroundWindow() != hwnd) return;
             try
             {
                 uint pid;
@@ -98,12 +103,12 @@ namespace ColerEye
                     if (app.IsResolutionChangeNeeded && app.ResolutionSettings != null
                         && Win32.SetMode(screen.DeviceName, app.ResolutionSettings))
                         _switchedScreen = screen.DeviceName;
-                    _color.Apply(screen, app.IngameLevel);
+                    _color.Apply(screen, app.Look());
                 }
                 else
                 {
                     if (_switchedScreen == screen.DeviceName) Restore();
-                    _color.Apply(screen, 100);
+                    _color.Apply(screen, new ColorFilter());
                 }
             }
             catch (Exception ex) { Log.Write(ex.ToString()); }
@@ -156,13 +161,24 @@ namespace ColerEye
         {
             ApplicationSetting setting;
             _apps.TryGetValue(path, out setting);
-            using (var dialog = new SettingsForm(path, setting, _color.CanDesaturate ? 0 : 100))
+            _editing = true;
+            try
             {
-                if (dialog.ShowDialog(this) != DialogResult.OK) return;
-                _apps[path] = dialog.Result;
+                using (var dialog = new SettingsForm(path, setting, _color.CanDesaturate ? 0 : 100, Preview))
+                {
+                    if (dialog.ShowDialog(this) != DialogResult.OK) return;
+                    _apps[path] = dialog.Result;
+                }
             }
+            finally { _editing = false; _color.Reset(); }
             Store.Save(new List<ApplicationSetting>(_apps.Values));
             Reload();
+        }
+
+        void Preview(Control window, ColorFilter look)
+        {
+            if (look == null) _color.Reset();
+            else _color.Apply(Screen.FromControl(window), look);
         }
 
         void RemoveSelected()

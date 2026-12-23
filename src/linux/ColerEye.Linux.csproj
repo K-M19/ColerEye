@@ -8,4 +8,7 @@
     <Nullable>disable</Nullable>
     <DebugType>none</DebugType>
   </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../shared/*.cs" />
+  </ItemGroup>
 </Project>

@@ -17,4 +17,7 @@
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <DebugType>none</DebugType>
   </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="..\shared\*.cs" />
+  </ItemGroup>
 </Project>

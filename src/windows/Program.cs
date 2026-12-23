@@ -18,6 +18,7 @@ namespace ColerEye
                     MessageBox.Show("You can run ColerEye only once at a time!", "ColerEye", MessageBoxButtons.OK, MessageBoxIcon.Information);
                     return;
                 }
+                Store.Migrate();
                 ApplicationConfiguration.Initialize();
                 // The layout uses fixed coordinates designed for this font.
                 Application.SetDefaultFont(new Font("Microsoft Sans Serif", 8.25f));

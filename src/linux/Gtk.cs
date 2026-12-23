@@ -36,7 +36,18 @@ static class Gtk
     [DllImport(Lib)] public static extern void gtk_combo_box_text_append_text(nint combo, string text);
     [DllImport(Lib)] public static extern void gtk_combo_box_text_remove_all(nint combo);
     [DllImport(Lib)] public static extern nint gtk_combo_box_text_get_active_text(nint combo);
+    [DllImport(Lib)] public static extern nint gtk_radio_button_new_with_label(nint group, string label);
+    [DllImport(Lib)] public static extern nint gtk_radio_button_new_with_label_from_widget(nint member, string label);
+    [DllImport(Lib)] public static extern nint gtk_combo_box_text_new();
+    [DllImport(Lib)] public static extern int gtk_combo_box_get_active(nint combo);
+    [DllImport(Lib)] public static extern void gtk_combo_box_set_active(nint combo, int index);
+    [DllImport(Lib)] public static extern nint gtk_grid_new();
+    [DllImport(Lib)] public static extern void gtk_grid_attach(nint grid, nint child, int left, int top, int width, int height);
+    [DllImport(Lib)] public static extern void gtk_grid_set_column_spacing(nint grid, uint spacing);
+    [DllImport(Lib)] public static extern void gtk_widget_set_hexpand(nint widget, bool expand);
+    [DllImport(Lib)] public static extern void gtk_widget_set_visible(nint widget, bool visible);
     [DllImport(Lib)] public static extern nint gtk_scale_new_with_range(int orientation, double min, double max, double step);
+    [DllImport(Lib)] public static extern void gtk_scale_set_value_pos(nint scale, int position);
     [DllImport(Lib)] public static extern double gtk_range_get_value(nint range);
     [DllImport(Lib)] public static extern void gtk_range_set_value(nint range, double value);
     [DllImport(Lib)] public static extern nint gtk_scrolled_window_new(nint h, nint v);
@@ -52,6 +63,10 @@ static class Gtk
     [DllImport(Lib)] static extern nint gtk_file_chooser_native_new(string title, nint parent, int action, nint accept, nint cancel);
     [DllImport(Lib)] static extern int gtk_native_dialog_run(nint dialog);
     [DllImport(Lib)] static extern nint gtk_file_chooser_get_filename(nint chooser);
+    [DllImport(Lib)] static extern void gtk_file_chooser_set_current_name(nint chooser, string name);
+    [DllImport(Lib)] static extern void gtk_file_chooser_set_do_overwrite_confirmation(nint chooser, bool confirm);
+    [DllImport(Lib)] public static extern nint gtk_bin_get_child(nint bin);
+    [DllImport(Lib)] public static extern void gtk_entry_set_text(nint entry, string text);
 
     [DllImport(GObject)] static extern ulong g_signal_connect_data(nint instance, string signal, Handler handler, nint data, nint destroy, int flags);
     [DllImport(GObject)] static extern void g_object_unref(nint obj);
@@ -83,9 +98,19 @@ static class Gtk
 
     public static string ComboText(nint combo) => Take(gtk_combo_box_text_get_active_text(combo));
 
-    public static string ChooseFile(nint parent)
+    public static string ChooseFile(nint parent, string title) =>
+        Run(gtk_file_chooser_native_new(title, parent, 0 /* open */, 0, 0));
+
+    public static string ChooseSave(nint parent, string name)
     {
-        nint dialog = gtk_file_chooser_native_new("Choose a game", parent, 0, 0, 0);
+        nint dialog = gtk_file_chooser_native_new("Export profile", parent, 1 /* save */, 0, 0);
+        gtk_file_chooser_set_current_name(dialog, name);
+        gtk_file_chooser_set_do_overwrite_confirmation(dialog, true);
+        return Run(dialog);
+    }
+
+    static string Run(nint dialog)
+    {
         string file = gtk_native_dialog_run(dialog) == -3 /* accept */ ? Take(gtk_file_chooser_get_filename(dialog)) : null;
         g_object_unref(dialog);
         return file;
