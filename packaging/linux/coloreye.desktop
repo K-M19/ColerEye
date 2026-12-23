@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=ColerEye
+Comment=Per-game color saturation
+Exec=ColerEye
+Icon=coloreye
+Categories=Utility;
+Terminal=false

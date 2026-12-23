@@ -1,0 +1,17 @@
+<Project>
+  <!-- Version.txt at the repository root is the single source of truth.
+       Directory.Build.props is imported during project evaluation, so the
+       properties are available before SDK targets generate assembly metadata. -->
+  <PropertyGroup>
+    <_ColerEyeVersionFile>$(MSBuildThisFileDirectory)Version.txt</_ColerEyeVersionFile>
+    <_ColerEyeVersion Condition="Exists('$(_ColerEyeVersionFile)')">$([System.IO.File]::ReadAllText('$(_ColerEyeVersionFile)').Trim())</_ColerEyeVersion>
+
+    <Version>$(_ColerEyeVersion)</Version>
+    <PackageVersion>$(_ColerEyeVersion)</PackageVersion>
+    <AssemblyVersion>$(_ColerEyeVersion)</AssemblyVersion>
+    <FileVersion>$(_ColerEyeVersion)</FileVersion>
+    <InformationalVersion>$(_ColerEyeVersion)</InformationalVersion>
+    <!-- Keep the git commit hash out of the displayed product version. -->
+    <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
+  </PropertyGroup>
+</Project>

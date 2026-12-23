@@ -1,0 +1,10 @@
+<Project>
+  <!-- Validate the shared version after project evaluation. No custom MSBuild
+       task is needed; the value itself is read by Directory.Build.props. -->
+  <Target Name="ValidateColerEyeVersion" BeforeTargets="PrepareForBuild">
+    <Error Condition="!Exists('$(MSBuildThisFileDirectory)Version.txt')"
+           Text="Version.txt is missing from the repository root. Put a version such as 2.1.0 in that file." />
+    <Error Condition="'$(Version)' == ''"
+           Text="Version.txt is empty. Put a version such as 2.1.0 in that file." />
+  </Target>
+</Project>

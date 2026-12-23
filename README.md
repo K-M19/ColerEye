@@ -1,55 +1,40 @@
 <p align="center">
-    <img src="https://raw.githubusercontent.com/K-M19/ColerEye/refs/heads/main/IMG/B-Theme.png#gh-dark-mode-only" width="420">
-    <img src="https://raw.githubusercontent.com/K-M19/ColerEye/refs/heads/main/IMG/W-Theme.png#gh-light-mode-only" width="420">
+    <img src="IMG/B-Theme.png#gh-dark-mode-only" width="420">
+    <img src="IMG/W-Theme.png#gh-light-mode-only" width="420">
 </p>
 
-<div align="center">
+ColerEye raises color saturation for chosen games and restores it when you leave them.
+It is based on the open-source code of VibranceGUI.
 
-[![License][shield-repo-license]][repo-license]
-[![Version][shield-repo-latest]][repo-latest]
+## Support
 
+| | Windows x64 | Linux x64 (X11) |
+|---|---|---|
+| NVIDIA | NVAPI, per monitor, 100-200 % | `nvidia-settings`, per monitor, 0-200 % |
+| AMD | ADL, per monitor | CTM property, per monitor |
+| Intel / other | Windows Magnification API, **whole desktop** | CTM property, per monitor (needs a recent Xorg `modesetting` driver) |
 
-</div>
+Limits: Wayland is not supported. On Intel/other under Windows the effect may not apply to exclusive fullscreen
+games and is not visible in screenshots; use borderless windowed mode.
 
-[shield-repo-license]:  https://img.shields.io/github/license/K-M19/ColerEye
-[shield-repo-latest]:   https://img.shields.io/github/v/release/K-M19/ColerEye
+## Windows
+Needs the .NET 10 Desktop Runtime (x64). Run `ColerEye_Win_x86_64.exe`.
+Settings are in `%APPDATA%\ColerEye`; 1.x settings are imported on first start.
 
-[repo-license]:  https://github.com/K-M19/ColerEye/blob/main/LICENSE
-[repo-latest]:   https://github.com/K-M19/ColerEye/releases/latest
+## Linux
+Run `ColerEye_Linux_x86_64.AppImage` (`chmod +x` first). The window lets you add games and set their level.
+The .NET 10 runtime is inside. Needs an X11 session with GTK 3; the NVIDIA driver also needs `nvidia-settings`.
+Closing the window quits and restores the colors, so minimize it to keep it running.
+If something is wrong, the status line says why; `./ColerEye_Linux_x86_64.AppImage doctor` prints details.
 
-----
-## ColorEye is software based on the open-source code of VibranceGUI
+## Build
+On Windows run `build.bat`. It needs the .NET 10 SDK, plus WSL for the AppImage.
 
-## ColorEye has been modified and simplified for easier use
+    publish\win-x64\ColerEye_Win_x86_64.exe
+    publish\ColerEye_Linux_x86_64.AppImage
 
-### Prerequisites
+On Linux run `./build-linux.sh` (needs the .NET 10 SDK, curl, file).
 
-- [Visual C++ Redistributable for Visual Studio 2015](https://www.microsoft.com/en-us/download/details.aspx?id=48145)
-- [.NET Framework 4.8](https://dotnet.microsoft.com/en-us/download/dotnet-framework/thank-you/net48-web-installer)
-
-### Download
-- [Download ColorEye](https://github.com/K-M19/ColerEye/releases/download/1.2/ColerEye.exe)
-- [Virustotal](https://www.virustotal.com/gui/file/80122f7f5b4c3841b2e3b1b314bd0e010fda2c8ffd2c965034cbdfea9bec12d3)
-  
-- MD5: ```3073BA799F9467CC0A553DC18A4F29B3```
-- SHA-256: ```80122F7F5B4C3841B2E3B1B314BD0E010FDA2C8FFD2C965034CBDFEA9BEC12D3```
-
-
-<img src="https://raw.githubusercontent.com/K-M19/ColerEye/refs/heads/main/IMG/main.png">
-    
-### Upgrades
-
-- Simplified user interface, focusing on core features.
-- Simplified control of functionalities.
-
-### Bug Fixes
-
-- [1.2] Fixed a bug that sometimes didn't automatically save the settings you gave
-- [1.2] Fixed error not automatically running with windows
-- Reduced the maximum vibrance value to 200% instead of 300% as in VibranceGUI.
-- Fixed color instability issues with AMD graphics, which caused continuous color shifts (yellow, purple, red, green, cyan).
-- Fixed rare crashes and image freezes during usage.
-- Fixed screen flickering issues that commonly occurred with older AMD graphics cards.
-- Fixed the issue where colors did not revert to their original state after closing the application.
-
-
+## Version
+Edit `Version.txt` (for example `2.2.0`), then build. Windows and Linux both take their version from it;
+do not add `<Version>` to a `.csproj`.
