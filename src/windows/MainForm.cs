@@ -100,7 +100,7 @@ namespace ColerEye
 
                 if (app != null)
                 {
-                    if (app.IsResolutionChangeNeeded && app.ResolutionSettings != null
+                    if (!app.IsDefault && app.IsResolutionChangeNeeded && app.ResolutionSettings != null
                         && Win32.SetMode(screen.DeviceName, app.ResolutionSettings))
                         _switchedScreen = screen.DeviceName;
                     _color.Apply(screen, app.Look());
