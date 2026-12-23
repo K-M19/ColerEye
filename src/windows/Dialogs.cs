@@ -39,19 +39,22 @@ namespace ColerEye
             level.ValueChanged += (s, e) => percent.Text = level.Value + "%";
             var filter = current != null && current.Filter != null ? current.Filter.Clone().Clamp() : new ColorFilter { Saturation = start };
             var levelBox = new GroupBox { Text = "Ingame ColerEye", Bounds = new Rectangle(12, 63, 246, 130) };
-            var defaultMode = new RadioButton { Text = "Default (disable all)", Location = new Point(8, 18), AutoSize = true };
-            var saturationOnly = new RadioButton { Text = "Saturation only", Location = new Point(8, 43), AutoSize = true };
+            var saturationOnly = new RadioButton { Text = "Saturation only", Location = new Point(8, 18), AutoSize = true };
             var useFilter = new RadioButton { Text = "Color filter", Location = new Point(8, 93), AutoSize = true };
             var configure = new Button { Text = "Filter settings…", Bounds = new Rectangle(120, 93, 112, 23) };
-            level.Bounds = new Rectangle(8, 61, 180, 28);
-            percent.Location = new Point(195, 66);
-            // Radio buttons only uncheck each other once they share a parent.
-            levelBox.Controls.AddRange(new Control[] { defaultMode, saturationOnly, level, percent, useFilter, configure });
-            bool isDefault = current != null && current.IsDefault;
+            level.Bounds = new Rectangle(8, 40, 180, 45);
+            percent.Location = new Point(195, 46);
+            useFilter.CheckedChanged += (s, e) =>
+            {
+                configure.Enabled = useFilter.Checked;
+                level.Enabled = !useFilter.Checked;
+            };
+            // Radio buttons only uncheck each other once they share a parent: add them before setting the state.
+            levelBox.Controls.AddRange(new Control[] { saturationOnly, level, percent, useFilter, configure });
             bool filterOn = current != null && current.UseFilter;
-            defaultMode.Checked = isDefault;
-            useFilter.Checked = !isDefault && filterOn;
-            saturationOnly.Checked = !isDefault && !filterOn;
+            useFilter.Checked = filterOn;
+            saturationOnly.Checked = !filterOn;
+            configure.Enabled = useFilter.Checked;
             configure.Click += (s, e) =>
             {
                 using (var dialog = new FilterForm(filter, preview))
@@ -62,6 +65,7 @@ namespace ColerEye
             var modes = new ComboBox { Bounds = new Rectangle(6, 57, 234, 21), DropDownStyle = ComboBoxStyle.DropDownList, Enabled = false };
             foreach (var m in Win32.Modes(Screen.PrimaryScreen.DeviceName)) modes.Items.Add(m);
             var change = new CheckBox { Text = "Change Resolution when Ingame", Location = new Point(6, 34), AutoSize = true };
+            change.CheckedChanged += (s, e) => modes.Enabled = change.Checked;
             if (current != null)
             {
                 if (current.ResolutionSettings != null) modes.SelectedItem = current.ResolutionSettings;
@@ -71,29 +75,15 @@ namespace ColerEye
             var modeBox = new GroupBox { Text = "Ingame Resolution", Bounds = new Rectangle(12, 199, 246, 84) };
             modeBox.Controls.AddRange(new Control[] { note, change, modes });
 
-            Action updateMode = () =>
-            {
-                bool disabled = defaultMode.Checked;
-                configure.Enabled = !disabled && useFilter.Checked;
-                level.Enabled = !disabled && !useFilter.Checked;
-                change.Enabled = !disabled;
-                modes.Enabled = !disabled && change.Checked;
-            };
-            useFilter.CheckedChanged += (s, e) => updateMode();
-            defaultMode.CheckedChanged += (s, e) => updateMode();
-            change.CheckedChanged += (s, e) => updateMode();
-            updateMode();
-
             var save = new Button { Text = "Save", Bounds = new Rectangle(100, 383, 75, 23), DialogResult = DialogResult.OK };
             save.Click += (s, e) => Result = new ApplicationSetting
             {
                 Name = name,
                 FileName = path,
                 IngameLevel = level.Value,
-                UseFilter = !defaultMode.Checked && useFilter.Checked,
+                UseFilter = useFilter.Checked,
                 Filter = filter,
-                IsDefault = defaultMode.Checked,
-                IsResolutionChangeNeeded = !defaultMode.Checked && change.Checked && modes.SelectedItem != null,
+                IsResolutionChangeNeeded = change.Checked && modes.SelectedItem != null,
                 ResolutionSettings = (DisplayMode)modes.SelectedItem
             };
             AcceptButton = save;
@@ -112,10 +102,8 @@ namespace ColerEye
             {
                 filter = p.Filter.Clone();
                 level.Value = Math.Max(level.Minimum, Math.Min(level.Maximum, p.Level));
-                defaultMode.Checked = false;
                 useFilter.Checked = p.UseFilter;
                 saturationOnly.Checked = !p.UseFilter;
-                updateMode();
             };
             names.SelectionChangeCommitted += (s, e) =>
             {
