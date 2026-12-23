@@ -58,11 +58,14 @@ namespace ColerEye
         public int IngameLevel { get; set; }
         public bool UseFilter { get; set; }          // false: saturation only (IngameLevel)
         public ColorFilter Filter { get; set; }
+        public bool IsDefault { get; set; }          // true: disable every per-game ColerEye feature
 
         /// <summary>What to show while this app has focus.</summary>
         public ColorFilter Look()
         {
-            return UseFilter && Filter != null ? Filter.Clamp() : new ColorFilter { Saturation = IngameLevel };
+            return IsDefault ? new ColorFilter()
+                : UseFilter && Filter != null ? Filter.Clamp()
+                : new ColorFilter { Saturation = IngameLevel };
         }
         public bool IsResolutionChangeNeeded { get; set; }
         public DisplayMode ResolutionSettings { get; set; }
