@@ -3,8 +3,25 @@
     <img src="IMG/W-Theme.png#gh-light-mode-only" width="420">
 </p>
 
+<div align="center">
+
+[![License][shield-repo-license]][repo-license]
+[![Version][shield-repo-latest]][repo-latest]
+
+
+</div>
+
+[shield-repo-license]:  https://img.shields.io/github/license/K-M19/ColerEye
+[shield-repo-latest]:   https://img.shields.io/github/v/release/K-M19/ColerEye
+
+[repo-license]:  https://github.com/K-M19/ColerEye/blob/main/LICENSE
+[repo-latest]:   https://github.com/K-M19/ColerEye/releases/latest
+
 ColerEye raises color saturation for chosen games and restores it when you leave them.
 It is based on the open-source code of VibranceGUI.
+
+## Download
+- [Download ColorEye](https://github.com/K-M19/ColerEye/releases/latest)
 
 ## Support
 
@@ -26,15 +43,3 @@ Run `ColerEye_Linux_x86_64.AppImage` (`chmod +x` first). The window lets you add
 The .NET 10 runtime is inside. Needs an X11 session with GTK 3; the NVIDIA driver also needs `nvidia-settings`.
 Closing the window quits and restores the colors, so minimize it to keep it running.
 If something is wrong, the status line says why; `./ColerEye_Linux_x86_64.AppImage doctor` prints details.
-
-## Build
-On Windows run `build.bat`. It needs the .NET 10 SDK, plus WSL for the AppImage.
-
-    publish\win-x64\ColerEye_Win_x86_64.exe
-    publish\ColerEye_Linux_x86_64.AppImage
-
-On Linux run `./build-linux.sh` (needs the .NET 10 SDK, curl, file).
-
-## Version
-Edit `Version.txt` (for example `2.2.0`), then build. Windows and Linux both take their version from it;
-do not add `<Version>` to a `.csproj`.
