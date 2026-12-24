@@ -231,6 +231,9 @@ sealed class MainWindow
     {
         if (_updating || Selected is not { } name || !Config.Filters.TryGetValue(name, out var f)) return;
         edit(f.Filter);
+        _updating = true;
+        gtk_combo_box_set_active(_presets, f.Filter.PresetIndex());
+        _updating = false;
         Config.Save();
     }
 
@@ -289,7 +292,7 @@ sealed class MainWindow
         {
             for (int i = 0; i < _sliders.Length; i++) gtk_range_set_value(_sliders[i], ColorFilter.Sliders[i].Get(f.Filter));
             gtk_combo_box_set_active(_effects, (int)f.Filter.Effect);
-            gtk_combo_box_set_active(_presets, -1);
+            gtk_combo_box_set_active(_presets, f.Filter.PresetIndex());
         }
         _updating = false;
     }

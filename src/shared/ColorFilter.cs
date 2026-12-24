@@ -65,6 +65,17 @@ namespace ColerEye
             }
         }
 
+        /// <summary>The preset with exactly these values (0 = Default), or -1 for a custom look.</summary>
+        public int PresetIndex()
+        {
+            for (int i = 0; i < PresetNames.Length; i++)
+            {
+                var p = Preset(i);
+                if (p.Effect == Effect && Sliders.All(s => s.Get(p) == s.Get(this))) return i;
+            }
+            return -1;
+        }
+
         public ColorFilter Clone() { return (ColorFilter)MemberwiseClone(); }
 
         /// <summary>Keeps values from a hand-edited config inside the slider ranges.</summary>
@@ -75,11 +86,13 @@ namespace ColerEye
             return this;
         }
 
+        /// <summary>Compact form of all values, used to compare looks.</summary>
         public string Serialize()
         {
             return string.Join(",", Sliders.Select(s => s.Get(this).ToString(CultureInfo.InvariantCulture))) + "," + (int)Effect;
         }
 
+        /// <summary>Reads the comma separated form used by the old text files.</summary>
         public static ColorFilter Parse(string text)
         {
             var f = new ColorFilter();
@@ -91,6 +104,7 @@ namespace ColerEye
             return f.Clamp();
         }
 
+        [System.Text.Json.Serialization.JsonIgnore]
         public bool HasCurve
         {
             get

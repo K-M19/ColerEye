@@ -1,6 +1,8 @@
+using System.Text.Json;
+
 namespace ColerEye;
 
-/// <summary>~/Documents/ColerEye/config, one "app &lt;level&gt; &lt;name&gt;" line per game.</summary>
+/// <summary>~/Documents/ColerEye/config.json, one entry per game.</summary>
 static class Config
 {
     static readonly string Home = Environment.GetEnvironmentVariable("XDG_CONFIG_HOME") is { Length: > 0 } x
@@ -16,9 +18,40 @@ static class Config
     public static ColorFilter Look(string name) => Filters.TryGetValue(name, out var f) && f.On
         ? f.Filter : new ColorFilter { Saturation = Apps[name] };
 
+    static readonly string Current = Path.Combine(Folder, "config.json");
+
+    sealed class Entry
+    {
+        public int Level { get; set; }
+        public bool UseFilter { get; set; }
+        public ColorFilter Filter { get; set; }
+    }
+
     public static void Load()
     {
         Paths.Migrate(Path.Combine(Home, "coloreye"), "config");   // up to 1.4
+        Profile.MigrateAll();
+        if (!File.Exists(Current)) { LoadOld(); return; }
+        try
+        {
+            foreach (var (name, e) in Json.Read<Dictionary<string, Entry>>(Current) ?? new())
+            {
+                if (e == null) continue;
+                Apps[name] = Math.Clamp(e.Level, 0, 200);
+                if (e.Filter != null) Filters[name] = (e.UseFilter, e.Filter.Clamp());
+            }
+        }
+        catch (JsonException ex)
+        {
+            // Keep the unreadable file: the next Save would overwrite it.
+            Console.Error.WriteLine("ColerEye: " + ex.Message);
+            File.Copy(Current, Current + ".bad", true);
+        }
+    }
+
+    // Converts the old text file, which stays as a backup.
+    static void LoadOld()
+    {
         string file = Path.Combine(Folder, "config");
         if (!File.Exists(file)) return;
         foreach (var line in File.ReadLines(file))
@@ -29,16 +62,14 @@ static class Config
             else if (part.Length == 3 && part[0] == "filter" && part[1].Length > 2)
                 Filters[part[2]] = (part[1][0] == '1', ColorFilter.Parse(part[1][2..]));
         }
+        Save();
     }
 
-    public static void Save()
+    public static void Save() => Json.Write(Current, Apps.ToDictionary(a => a.Key, a =>
     {
-        Directory.CreateDirectory(Folder);
-        string file = Path.Combine(Folder, "config");
-        File.WriteAllLines(file + ".tmp", Apps.Select(a => $"app {a.Value} {a.Key}")
-            .Concat(Filters.Where(f => Apps.ContainsKey(f.Key)).Select(f => $"filter {(f.Value.On ? 1 : 0)},{f.Value.Filter.Serialize()} {f.Key}")));
-        File.Move(file + ".tmp", file, true);
-    }
+        bool has = Filters.TryGetValue(a.Key, out var f);
+        return new Entry { Level = a.Value, UseFilter = has && f.On, Filter = has ? f.Filter : null };
+    }));
 
     public static bool Autostart
     {

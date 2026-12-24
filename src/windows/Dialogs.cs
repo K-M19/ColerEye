@@ -150,7 +150,7 @@ namespace ColerEye
             export.Click += (s, e) =>
             {
                 string chosen = Profile.SafeName(names.Text);
-                using (var target = new SaveFileDialog { Filter = FileFilter, DefaultExt = "colereye", FileName = chosen.Length > 0 ? chosen : title.Text.Replace("Settings for ", "").Trim('"') })
+                using (var target = new SaveFileDialog { Filter = FileFilter, DefaultExt = "json", FileName = chosen.Length > 0 ? chosen : title.Text.Replace("Settings for ", "").Trim('"') })
                     if (target.ShowDialog(this) == DialogResult.OK) Try(() => gather().Save(target.FileName));
             };
             var profileBox = new GroupBox { Text = "Profile", Bounds = new Rectangle(12, 291, 246, 82) };
@@ -160,7 +160,7 @@ namespace ColerEye
             Controls.AddRange(new Control[] { picture, title, levelBox, modeBox, profileBox, save });
         }
 
-        const string FileFilter = "ColerEye profile (*.colereye)|*.colereye|All files|*.*";
+        const string FileFilter = "ColerEye profile (*.json)|*.json|Old profile (*.colereye)|*.colereye|All files|*.*";
 
         void Warn(string message) { MessageBox.Show(this, message, "ColerEye", MessageBoxButtons.OK, MessageBoxIcon.Warning); }
 
@@ -200,6 +200,14 @@ namespace ColerEye
             var live = new CheckBox { Text = "Live preview", Location = new Point(12, 438), AutoSize = true, Checked = true };
 
             Action show = () => preview(this, live.Checked ? Result : null);
+            // Shows the preset that matches the current values; blank for a custom look.
+            Action sync = () =>
+            {
+                bool loading = _loading;
+                _loading = true;
+                presets.SelectedIndex = Result.PresetIndex();
+                _loading = loading;
+            };
             Action load = () =>
             {
                 _loading = true;
@@ -209,6 +217,7 @@ namespace ColerEye
                     values[i].Text = bars[i].Value.ToString();
                 }
                 effects.SelectedIndex = (int)Result.Effect;
+                sync();
                 _loading = false;
                 show();
             };
@@ -227,17 +236,23 @@ namespace ColerEye
                     values[index].Text = bars[index].Value.ToString();
                     if (_loading) return;
                     slider.Set(Result, bars[index].Value);
+                    sync();
                     show();
                 };
                 Controls.Add(bars[i]);
                 Controls.Add(values[i]);
             }
-            presets.SelectedIndexChanged += (s, e) => { Result = ColorFilter.Preset(presets.SelectedIndex); load(); };
-            effects.SelectedIndexChanged += (s, e) => { if (!_loading) { Result.Effect = (ColorEffect)effects.SelectedIndex; show(); } };
+            presets.SelectedIndexChanged += (s, e) =>
+            {
+                if (_loading || presets.SelectedIndex < 0) return;
+                Result = ColorFilter.Preset(presets.SelectedIndex);
+                load();
+            };
+            effects.SelectedIndexChanged += (s, e) => { if (!_loading) { Result.Effect = (ColorEffect)effects.SelectedIndex; sync(); show(); } };
             live.CheckedChanged += (s, e) => show();
 
             var reset = new Button { Text = "Reset", Bounds = new Rectangle(12, 466, 75, 23) };
-            reset.Click += (s, e) => { Result = new ColorFilter(); presets.SelectedIndex = -1; load(); };
+            reset.Click += (s, e) => { Result = new ColorFilter(); load(); };
             var ok = new Button { Text = "OK", Bounds = new Rectangle(192, 466, 75, 23), DialogResult = DialogResult.OK };
             var cancel = new Button { Text = "Cancel", Bounds = new Rectangle(273, 466, 75, 23), DialogResult = DialogResult.Cancel };
             AcceptButton = ok;

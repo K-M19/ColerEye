@@ -3,6 +3,8 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
 using System.Linq;
+using System.Text.Json;
+using System.Text.Json.Serialization;
 
 namespace ColerEye
 {
@@ -34,10 +36,32 @@ namespace ColerEye
         }
     }
 
+    static class Json
+    {
+        public static readonly JsonSerializerOptions Options = new JsonSerializerOptions
+        {
+            WriteIndented = true,
+            IncludeFields = true,                                   // ColorFilter uses fields
+            PropertyNameCaseInsensitive = true,
+            Converters = { new JsonStringEnumConverter() },
+        };
+
+        /// <summary>Writes through a temporary file, so a crash never leaves half a file.</summary>
+        public static void Write<T>(string path, T value)
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(path)));
+            File.WriteAllText(path + ".tmp", JsonSerializer.Serialize(value, Options));
+            File.Move(path + ".tmp", path, true);
+        }
+
+        public static T Read<T>(string path) { return JsonSerializer.Deserialize<T>(File.ReadAllText(path), Options); }
+    }
+
     /// <summary>A named look (mode, saturation level, filter). The same file works on Windows and Linux.</summary>
     class Profile
     {
-        public const string Extension = ".colereye";
+        public const string Extension = ".json";
+        const string OldExtension = ".colereye";
         const string Header = "ColerEyeProfile=1";
 
         public bool UseFilter;
@@ -65,25 +89,57 @@ namespace ColerEye
                 .OrderBy(n => n, StringComparer.OrdinalIgnoreCase).ToList();
         }
 
-        public void Save(string path)
+        /// <summary>Converts saved .colereye profiles to JSON and keeps each old file as .bak.</summary>
+        public static void MigrateAll()
         {
-            string folder = Path.GetDirectoryName(Path.GetFullPath(path));
-            Directory.CreateDirectory(folder);
-            File.WriteAllLines(path, new[]
+            if (!Directory.Exists(Paths.Profiles)) return;
+            foreach (var old in Directory.GetFiles(Paths.Profiles, "*" + OldExtension))
             {
-                Header,
-                "mode=" + (UseFilter ? "filter" : "saturation"),
-                "level=" + Level.ToString(CultureInfo.InvariantCulture),
-                "filter=" + Filter.Serialize(),
-            });
+                try
+                {
+                    string target = Path.ChangeExtension(old, Extension);
+                    if (File.Exists(target)) continue;
+                    Load(old).Save(target);
+                    File.Move(old, old + ".bak", true);
+                }
+                catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException || ex is InvalidDataException) { }
+            }
         }
 
+        sealed class Data
+        {
+            public int ColerEyeProfile { get; set; }
+            public bool UseFilter { get; set; }
+            public int Level { get; set; }
+            public ColorFilter Filter { get; set; }
+        }
+
+        public void Save(string path)
+        {
+            Json.Write(path, new Data { ColerEyeProfile = 1, UseFilter = UseFilter, Level = Level, Filter = Filter });
+        }
+
+        /// <summary>Reads a JSON profile, or an old .colereye text profile (for Import).</summary>
         /// <exception cref="InvalidDataException">Not a profile file.</exception>
         public static Profile Load(string path)
         {
             if (new FileInfo(path).Length > 65536) throw new InvalidDataException("Not a ColerEye profile.");
             var lines = File.ReadAllLines(path);
-            if (lines.Length == 0 || lines[0].Trim() != Header) throw new InvalidDataException("Not a ColerEye profile.");
+            if (lines.Length > 0 && lines[0].Trim() == Header) return LoadOld(lines);
+            Data d;
+            try { d = Json.Read<Data>(path); }
+            catch (JsonException) { throw new InvalidDataException("Not a ColerEye profile."); }
+            if (d == null || d.ColerEyeProfile != 1) throw new InvalidDataException("Not a ColerEye profile.");
+            return new Profile
+            {
+                UseFilter = d.UseFilter,
+                Level = Math.Max(0, Math.Min(200, d.Level)),
+                Filter = (d.Filter ?? new ColorFilter()).Clamp(),
+            };
+        }
+
+        static Profile LoadOld(string[] lines)
+        {
             var p = new Profile();
             foreach (var line in lines)
             {

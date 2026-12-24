@@ -20,29 +20,10 @@
 ColerEye raises color saturation for chosen games and restores it when you leave them.
 It is based on the open-source code of VibranceGUI.
 
-## Color filter
-Each app has two modes: **Saturation only**, or **Color filter** (NVIDIA Freestyle style): exposure, contrast,
-highlights, shadows, gamma, black/white point, temperature, tint, saturation, and the effects black & white,
-sepia and color-blind assist. Nothing is injected into the game. Sharpen, clarity, vignette, film grain and
-other ReShade effects that read neighbouring pixels are not possible this way.
-
-| Filter part | Windows | Linux (X11) |
-|---|---|---|
-| Tone sliders, temperature, tint | per monitor (gamma ramp) | per monitor (gamma table) |
-| Effects | **whole desktop** | per monitor, needs CTM (not on the NVIDIA driver) |
-| Saturation below 100 % on NVIDIA | **whole desktop** | per monitor |
-
-## Profiles
-A profile stores the mode, saturation level and filter of an app under a name you choose, in
-`Documents/ColerEye/profile/<name>.colereye`. Profiles can be imported and exported, and work on both
-Windows and Linux. The resolution setting is not part of a profile. On Linux the settings file is
-`Documents/ColerEye/config`.
-
 ## Download
 - [Download ColorEye](https://github.com/K-M19/ColerEye/releases/latest)
 
 ## Support
-
 | | Windows x64 | Linux x64 (X11) |
 |---|---|---|
 | NVIDIA | NVAPI, per monitor, 100-200 % | `nvidia-settings`, per monitor, 0-200 % |
@@ -52,9 +33,6 @@ Windows and Linux. The resolution setting is not part of a profile. On Linux the
 Limits: Wayland is not supported. On Intel/other under Windows the effect may not apply to exclusive fullscreen
 games and is not visible in screenshots; use borderless windowed mode.
 
-## Windows
-Needs the .NET 10 Desktop Runtime (x64). Run `ColerEye_Win_x86_64.exe`.
-Settings are in `Documents\ColerEye`; files from `%APPDATA%\ColerEye` are moved there on first start.
 
 ## Linux
 Run `ColerEye_Linux_x86_64.AppImage` (`chmod +x` first). The window lets you add games and set their level.
