@@ -17,7 +17,10 @@
 [repo-license]:  https://github.com/K-M19/ColerEye/blob/main/LICENSE
 [repo-latest]:   https://github.com/K-M19/ColerEye/releases/latest
 
-ColerEye raises color saturation for chosen games and restores it when you leave them.
+**ColerEye** is a tool for adjusting color vibrance (**Digital Vibrance**), color saturation (**Saturation**), and other color-related settings for **NVIDIA, AMD, and Intel** GPUs.
+
+Supports both dedicated GPUs (dGPUs) and integrated GPUs (iGPUs), with compatibility for **Linux and Windows x64** operating systems.
+
 It is based on the open-source code of VibranceGUI.
 
 ## Download
