@@ -24,7 +24,6 @@ It is based on the open-source code of VibranceGUI.
 - [Download ColorEye](https://github.com/K-M19/ColerEye/releases/latest)
 
 ## Support
-
 | | Windows x64 | Linux x64 (X11) |
 |---|---|---|
 | NVIDIA | NVAPI, per monitor, 100-200 % | `nvidia-settings`, per monitor, 0-200 % |
@@ -34,9 +33,6 @@ It is based on the open-source code of VibranceGUI.
 Limits: Wayland is not supported. On Intel/other under Windows the effect may not apply to exclusive fullscreen
 games and is not visible in screenshots; use borderless windowed mode.
 
-## Windows
-Needs the .NET 10 Desktop Runtime (x64). Run `ColerEye_Win_x86_64.exe`.
-Settings are in `%APPDATA%\ColerEye`; 1.x settings are imported on first start.
 
 ## Linux
 Run `ColerEye_Linux_x86_64.AppImage` (`chmod +x` first). The window lets you add games and set their level.

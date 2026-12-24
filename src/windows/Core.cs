@@ -15,15 +15,13 @@ namespace ColerEye
             return min + (p * (max - min) + 50) / 100;
         }
 
-        /// <summary>5x5 saturation matrix (row vector convention, Rec.709 luma).</summary>
-        public static float[] Matrix(int percent)
+        /// <summary>5x5 color matrix for the compositor (row vector convention).</summary>
+        public static float[] Compositor(double[,] color)
         {
-            float s = percent / 100f;
-            float[] luma = { 0.2126f, 0.7152f, 0.0722f };
             var m = new float[25];
             for (int i = 0; i < 3; i++)
                 for (int o = 0; o < 3; o++)
-                    m[i * 5 + o] = (1 - s) * luma[i] + (i == o ? s : 0);
+                    m[i * 5 + o] = (float)color[o, i];
             m[18] = m[24] = 1;
             return m;
         }
@@ -58,29 +56,60 @@ namespace ColerEye
         public string Name { get; set; }
         public string FileName { get; set; }
         public int IngameLevel { get; set; }
+        public bool UseFilter { get; set; }          // false: saturation only (IngameLevel)
+        public ColorFilter Filter { get; set; }
+
+        /// <summary>What to show while this app has focus.</summary>
+        public ColorFilter Look()
+        {
+            return UseFilter && Filter != null ? Filter.Clamp() : new ColorFilter { Saturation = IngameLevel };
+        }
         public bool IsResolutionChangeNeeded { get; set; }
         public DisplayMode ResolutionSettings { get; set; }
     }
 
     static class Store
     {
-        public static readonly string Folder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "ColerEye");
-        static readonly string Current = Path.Combine(Folder, "apps.xml");
+        public static readonly string Folder = Paths.Data;
+
+        /// <summary>Versions up to 1.4 kept everything in %APPDATA%\ColerEye.</summary>
+        public static void Migrate()
+        {
+            Paths.Migrate(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "ColerEye"),
+                "apps.xml", "applicationData.xml", "ColerEye.log");
+            Profile.MigrateAll();
+        }
+        static readonly string Current = Path.Combine(Folder, "apps.json");
+        static readonly string Xml = Path.Combine(Folder, "apps.xml");                 // ColerEye 2.x
         static readonly string Legacy = Path.Combine(Folder, "applicationData.xml");   // ColerEye 1.x
 
         /// <param name="legacyNvidia">1.x stored raw NVIDIA levels (0-63); convert them to percent.</param>
         public static List<ApplicationSetting> Load(bool legacyNvidia)
         {
-            bool old = !File.Exists(Current);
-            string file = old ? Legacy : Current;
+            if (File.Exists(Current))
+            {
+                try { return Json.Read<List<ApplicationSetting>>(Current) ?? new List<ApplicationSetting>(); }
+                catch (Exception ex)
+                {
+                    // Keep the unreadable file: the next Save would overwrite it.
+                    Log.Write("Load: " + ex);
+                    try { File.Copy(Current, Current + ".bad", true); } catch (IOException) { }
+                    return new List<ApplicationSetting>();
+                }
+            }
+
+            // First start after the update: convert the old XML file, which stays as a backup.
+            bool legacy = !File.Exists(Xml);
+            string file = legacy ? Legacy : Xml;
             if (!File.Exists(file)) return new List<ApplicationSetting>();
             try
             {
                 List<ApplicationSetting> list;
                 using (var r = File.OpenRead(file))
                     list = (List<ApplicationSetting>)new XmlSerializer(typeof(List<ApplicationSetting>)).Deserialize(r);
-                if (old && legacyNvidia)
+                if (legacy && legacyNvidia)
                     foreach (var a in list) a.IngameLevel = 100 + (Math.Max(0, Math.Min(63, a.IngameLevel)) * 100 + 31) / 63;
+                Save(list);
                 return list;
             }
             catch (Exception ex) { Log.Write("Load: " + ex); return new List<ApplicationSetting>(); }
@@ -88,16 +117,7 @@ namespace ColerEye
 
         public static void Save(List<ApplicationSetting> list)
         {
-            try
-            {
-                Directory.CreateDirectory(Folder);
-                string tmp = Current + ".tmp";
-                using (var w = File.Create(tmp))
-                    new XmlSerializer(typeof(List<ApplicationSetting>)).Serialize(w, list);
-                // Atomic swap: a crash can never leave a half-written settings file.
-                if (File.Exists(Current)) File.Replace(tmp, Current, null);
-                else File.Move(tmp, Current);
-            }
+            try { Json.Write(Current, list); }
             catch (Exception ex) { Log.Write("Save: " + ex); }
         }
     }

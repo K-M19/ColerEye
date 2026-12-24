@@ -3,7 +3,7 @@ using System.Runtime.InteropServices;
 
 namespace ColerEye;
 
-record Output(nint Id, string Name, int X, int Y, int W, int H, bool Ctm);
+record Output(nint Id, nint Crtc, string Name, int X, int Y, int W, int H, bool Ctm);
 
 /// <summary>AMD / Intel: RandR "CTM" property. NVIDIA driver: nvidia-settings.</summary>
 static class X11
@@ -32,9 +32,17 @@ static class X11
     [DllImport(Rr)] static extern nint XRRListOutputProperties(nint d, nint output, out int count);
     [DllImport(Rr)] static extern void XRRChangeOutputProperty(nint d, nint output, nint property, nint type, int format, int mode, nint[] data, int count);
 
+    [DllImport(Rr)] static extern int XRRGetCrtcGammaSize(nint d, nint crtc);
+    [DllImport(Rr)] static extern nint XRRGetCrtcGamma(nint d, nint crtc);
+    [DllImport(Rr)] static extern nint XRRAllocGamma(int size);
+    [DllImport(Rr)] static extern void XRRSetCrtcGamma(nint d, nint crtc, nint gamma);
+    [DllImport(Rr)] static extern void XRRFreeGamma(nint gamma);
+
     delegate int ErrorHandler(nint display, nint error);
     static readonly ErrorHandler IgnoreErrors = (_, _) => 0;   // windows may vanish while being read
-    static readonly Dictionary<nint, (int Level, int Width, int Height)> Applied = new();
+    static readonly Dictionary<nint, (string Matrix, int Width, int Height)> Applied = new();
+    static readonly Dictionary<nint, (string Curve, int Width, int Height)> Curved = new();
+    static readonly Dictionary<nint, short[][]> OriginalGamma = new();
     static nint _display, _root;
 
     public static readonly bool Wayland = !string.IsNullOrEmpty(Environment.GetEnvironmentVariable("WAYLAND_DISPLAY"));
@@ -73,7 +81,7 @@ static class X11
             if (c != 0)
             {
                 // XRRCrtcInfo: Time, int x, int y, uint width, uint height
-                list.Add(new Output(id, name, Marshal.ReadInt32(c, 8), Marshal.ReadInt32(c, 12),
+                list.Add(new Output(id, crtc, name, Marshal.ReadInt32(c, 8), Marshal.ReadInt32(c, 12),
                     Marshal.ReadInt32(c, 16), Marshal.ReadInt32(c, 20), HasProperty(id, ctm)));
                 XRRFreeCrtcInfo(c);
             }
@@ -92,17 +100,22 @@ static class X11
         return found;
     }
 
-    /// <summary>Gives <paramref name="target"/> the level and every other monitor 100 %. Writes only on change.</summary>
-    public static void Apply(List<Output> outputs, Output target, int level)
+    /// <summary>Gives <paramref name="target"/> the look and every other monitor a neutral one. Writes only on change.</summary>
+    public static void Apply(List<Output> outputs, Output target, ColorFilter look)
     {
+        var neutral = new ColorFilter();
         foreach (var o in outputs)
         {
-            var wanted = (o == target ? level : 100, o.W, o.H);
+            var f = o == target ? look : neutral;
+            SetGamma(o, f);
+            // Without CTM only the saturation can be set (NVIDIA driver).
+            var wanted = (o.Ctm ? $"{f.Saturation},{(int)f.Effect}" : $"{f.Saturation}", o.W, o.H);
+            string plain = o.Ctm ? "100,0" : "100";
             // A monitor that was never touched is already neutral.
             bool known = Applied.TryGetValue(o.Id, out var last);
-            if (known ? last == wanted : wanted.Item1 == 100) continue;
-            if (o.Ctm) SetCtm(o.Id, wanted.Item1);
-            else if (!HasNvidia || !SetNvidia(o.Name, wanted.Item1)) continue;
+            if (known ? last == wanted : wanted.Item1 == plain) continue;
+            if (o.Ctm) SetCtm(o.Id, f.Matrix());
+            else if (!HasNvidia || !SetNvidia(o.Name, f.Saturation)) continue;
             Applied[o.Id] = wanted;
         }
         XFlush(_display);
@@ -111,20 +124,70 @@ static class X11
     public static void Reset()
     {
         if (!Ready) return;
-        Apply(Outputs(), null, 100);
+        Apply(Outputs(), null, new ColorFilter());
         XSync(_display, false);
     }
 
-    /// <summary>Rec.709 saturation matrix as S31.32 sign-magnitude, low word first.</summary>
-    static void SetCtm(nint output, int percent)
+    /// <summary>Tone settings through the CRTC gamma table; the original table is composed in and restored.</summary>
+    static void SetGamma(Output o, ColorFilter f)
     {
-        double[] luma = { 0.2126, 0.7152, 0.0722 };
-        double s = percent / 100.0;
+        bool neutral = !f.HasCurve;
+        if (neutral && !OriginalGamma.ContainsKey(o.Crtc)) return;
+        var wanted = (neutral ? "" : f.Serialize(), o.W, o.H);
+        if (Curved.TryGetValue(o.Crtc, out var last) && last == wanted) return;
+        int size = XRRGetCrtcGammaSize(_display, o.Crtc);
+        if (size < 2) return;
+
+        // XRRCrtcGamma: int size; ushort *red, *green, *blue
+        if (!OriginalGamma.TryGetValue(o.Crtc, out var original))
+        {
+            nint current = XRRGetCrtcGamma(_display, o.Crtc);
+            if (current == 0) return;
+            original = new short[3][];
+            for (int c = 0; c < 3; c++)
+            {
+                original[c] = new short[size];
+                Marshal.Copy(Marshal.ReadIntPtr(current, 8 + c * 8), original[c], 0, size);
+            }
+            XRRFreeGamma(current);
+            // Some drivers report an empty table: composing with it would black out the screen.
+            for (int c = 0; c < 3; c++)
+                if ((ushort)original[c][size - 1] < 16384)
+                    for (int i = 0; i < size; i++) original[c][i] = unchecked((short)(ushort)(i * 65535 / (size - 1)));
+            OriginalGamma[o.Crtc] = original;
+        }
+
+        nint gamma = XRRAllocGamma(size);
+        for (int c = 0; c < 3; c++)
+        {
+            var table = original[c];
+            if (!neutral)
+            {
+                table = new short[size];
+                for (int i = 0; i < size; i++)
+                {
+                    double p = f.Curve(c, i / (size - 1.0)) * (size - 1);
+                    int low = (int)p, high = Math.Min(size - 1, low + 1);
+                    double a = (ushort)original[c][low], b = (ushort)original[c][high];
+                    table[i] = unchecked((short)(ushort)Math.Round(a + (b - a) * (p - low)));
+                }
+            }
+            Marshal.Copy(table, 0, Marshal.ReadIntPtr(gamma, 8 + c * 8), size);
+        }
+        XRRSetCrtcGamma(_display, o.Crtc, gamma);
+        XRRFreeGamma(gamma);
+        if (neutral) { OriginalGamma.Remove(o.Crtc); Curved.Remove(o.Crtc); }
+        else Curved[o.Crtc] = wanted;
+    }
+
+    /// <summary>3x3 color matrix as S31.32 sign-magnitude, low word first.</summary>
+    static void SetCtm(nint output, double[,] matrix)
+    {
         var data = new nint[18];   // Xlib passes format-32 data as long
         for (int row = 0; row < 3; row++)
             for (int col = 0; col < 3; col++)
             {
-                double v = (1 - s) * luma[col] + (row == col ? s : 0);
+                double v = matrix[row, col];
                 ulong bits = (ulong)Math.Round(Math.Abs(v) * 4294967296.0);
                 if (v < 0) bits |= 1UL << 63;
                 data[(row * 3 + col) * 2] = (nint)(bits & 0xffffffff);
